@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Blok Strike</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="cdn-warning" class="overlay hidden">
+    <div class="card warning-card">
+      <h2>Kütüphane Yüklenemedi</h2>
+      <p id="cdn-warning-text">İnternet bağlantısı gerekli. Three.js veya PeerJS CDN üzerinden yüklenemedi.</p>
+      <button id="btn-retry-cdn" class="btn btn-primary" type="button">Sayfayı Yenile</button>
+    </div>
+  </div>
+
+  <div id="menu-screen" class="overlay">
+    <div class="card menu-card">
+      <div class="logo-row">
+        <span class="team-dot blue"></span>
+        <h1>BLOK STRIKE</h1>
+        <span class="team-dot red"></span>
+      </div>
+      <p class="subtitle">Takım Savaşı (4v4) · Herkes Tek (FFA) · Maks. 8 Oyuncu</p>
+
+      <div class="field">
+        <label for="inp-name">Oyuncu Adı</label>
+        <input id="inp-name" type="text" maxlength="14" placeholder="Oyuncu" autocomplete="off">
+      </div>
+
+      <div id="menu-alert" class="alert hidden"></div>
+
+      <div class="solo-row">
+        <button id="btn-solo-team" class="btn btn-solo" type="button">Tek Başına (4v4 Test)</button>
+        <button id="btn-solo-ffa" class="btn btn-solo" type="button">Tek Başına (FFA Test)</button>
+      </div>
+      <button id="btn-host" class="btn btn-primary btn-full" type="button">Oda Kur (Host)</button>
+
+      <div class="divider"><span>veya koda katıl</span></div>
+
+      <div class="join-row">
+        <input id="inp-code" type="text" maxlength="5" placeholder="ODA KODU" autocomplete="off">
+        <button id="btn-join" class="btn btn-red" type="button">Odaya Katıl</button>
+      </div>
+
+      <div class="controls-hint">
+        <span><b>WASD</b> Hareket</span>
+        <span><b>Shift</b> Koş</span>
+        <span><b>C</b> Eğil</span>
+        <span><b>Space</b> Zıpla</span>
+        <span><b>Sol Tık</b> Ateş</span>
+        <span><b>Sağ Tık</b> Nişan</span>
+        <span><b>1/2</b> Silah</span>
+        <span><b>B</b> Silah Seç</span>
+        <span><b>R</b> Şarjör</span>
+        <span><b>Tab</b> Skor</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="lobby-screen" class="overlay hidden">
+    <div class="card lobby-card">
+      <div class="lobby-header">
+        <div>
+          <h2>ODA LOBİSİ</h2>
+          <p class="lobby-sub">Oyuncu: <b id="lobby-count">1/8</b> · Harita: <b id="lobby-map-name">Takım Arenası</b></p>
+        </div>
+        <div class="lobby-code-box">
+          <span>ODA KODU</span>
+          <b id="lobby-code">-----</b>
+          <button id="btn-copy-lobby" class="btn-mini" type="button">Kopyala</button>
+        </div>
+      </div>
+
+      <div class="lobby-mode-bar">
+        <span class="lm-label">Oyun Modu:</span>
+        <button id="btn-mode-team" class="btn-chip active" type="button">Takım Savaşı (4v4)</button>
+        <button id="btn-mode-ffa" class="btn-chip" type="button">Herkes Tek (FFA)</button>
+      </div>
+
+      <div id="lobby-teams-wrap" class="lobby-teams">
+        <div class="lobby-team-col blue">
+          <div class="lt-head"><span>MAVİ TAKIM</span><b id="lobby-blue-count">0/4</b></div>
+          <ul id="lobby-blue-list" class="lt-list"></ul>
+        </div>
+        <div class="lobby-team-col red">
+          <div class="lt-head"><span>KIRMIZI TAKIM</span><b id="lobby-red-count">0/4</b></div>
+          <ul id="lobby-red-list" class="lt-list"></ul>
+        </div>
+      </div>
+
+      <div id="lobby-ffa-wrap" class="lobby-ffa hidden">
+        <div class="lt-head"><span>OYUNCULAR</span><b id="lobby-ffa-count">0/8</b></div>
+        <ul id="lobby-ffa-list" class="lt-list ffa-grid"></ul>
+      </div>
+
+      <div class="lobby-options">
+        <button id="btn-switch-team" class="btn btn-solo" type="button">Takım Değiştir</button>
+        <div class="target-box">
+          <span id="lobby-target-label">Hedef Tur:</span>
+          <button id="btn-target-a" class="btn-target active" type="button">5</button>
+          <button id="btn-target-b" class="btn-target" type="button">7</button>
+        </div>
+      </div>
+
+      <div id="lobby-weapon-slot"></div>
+
+      <div id="lobby-wait-msg" class="lobby-wait hidden">Oda kurucusunun başlatması bekleniyor...</div>
+
+      <div class="lobby-actions">
+        <button id="btn-start-match" class="btn btn-primary" type="button">Oyunu Başlat</button>
+        <button id="btn-leave-lobby" class="btn btn-danger" type="button">Lobiden Ayrıl</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paylasilan silah secim paneli (lobi / olum / B tusu arasinda tasinir) -->
+  <div id="weapon-picker" class="wp-panel hidden">
+    <div class="wp-row">
+      <span class="wp-lbl">Ana (1):</span>
+      <button class="wp-btn" data-slot="primary" data-w="rifle" type="button">Taarruz Tüfeği</button>
+      <button class="wp-btn" data-slot="primary" data-w="smg" type="button">SMG</button>
+      <button class="wp-btn" data-slot="primary" data-w="sniper" type="button">Keskin Nişancı</button>
+    </div>
+    <div class="wp-row">
+      <span class="wp-lbl">Yan (2):</span>
+      <button class="wp-btn" data-slot="secondary" data-w="pistol" type="button">Standart Tabanca</button>
+      <button class="wp-btn" data-slot="secondary" data-w="heavy" type="button">Ağır Tabanca</button>
+    </div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div id="hud-damage"></div>
+    <div id="dmg-dir-wrap" class="hidden"><div id="dmg-dir-arc"></div></div>
+
+    <div id="sniper-scope" class="hidden">
+      <div class="sc-ring"></div>
+      <div class="sc-h"></div>
+      <div class="sc-v"></div>
+      <div class="sc-dot"></div>
+    </div>
+
+    <div id="hud-stats" class="hud-box">
+      <span>FPS <b id="val-fps">0</b></span>
+      <span>Ping <b id="val-ping">0</b> ms</span>
+      <span>Oyuncu <b id="val-count">1/8</b></span>
+    </div>
+    <canvas id="minimap" width="140" height="140"></canvas>
+
+    <div id="hud-top-center">
+      <div id="hud-round-bar">
+        <span id="val-round">TUR 1</span>
+        <span id="val-timer">2:00</span>
+      </div>
+      <div id="hud-scores">
+        <div class="score-pill blue">
+          <span class="alive-dot" id="val-alive-blue">1</span>
+          <span class="score-label">MAVİ</span>
+          <b id="val-score-blue">0</b>
+        </div>
+        <div class="score-pill red">
+          <b id="val-score-red">0</b>
+          <span class="score-label">KIRMIZI</span>
+          <span class="alive-dot" id="val-alive-red">0</span>
+        </div>
+      </div>
+      <div id="hud-ffa-bar" class="hidden">
+        <span>LİDER: <b id="val-ffa-leader">-</b></span>
+        <span>SKOR: <b id="val-ffa-my">0</b></span>
+        <span>HEDEF: <b id="val-ffa-target">15</b></span>
+      </div>
+    </div>
+
+    <div id="hud-room" class="hud-box hidden">
+      <span>Oda: <b id="val-room-code">-----</b></span>
+      <button id="btn-copy-hud" class="btn-mini" type="button">Kopyala</button>
+    </div>
+
+    <div id="hud-killfeed"></div>
+    <div id="hud-toast" class="hidden"></div>
+
+    <div id="hud-shield" class="hidden">DOĞUŞ KORUMASI · <b id="val-shield">2.0</b>s</div>
+
+    <div id="hud-countdown" class="hidden">
+      <div id="val-countdown">3</div>
+      <span>TUR BAŞLIYOR · <b>B</b> ile silah değiştir</span>
+    </div>
+
+    <div id="hud-banner" class="hidden">
+      <div id="banner-title">MAVİ TAKIM TURU KAZANDI</div>
+      <div id="banner-sub">Yeni tur hazırlanıyor...</div>
+    </div>
+
+    <div id="crosshair">
+      <span class="ch ch-t"></span>
+      <span class="ch ch-b"></span>
+      <span class="ch ch-l"></span>
+      <span class="ch ch-r"></span>
+      <span class="ch-dot"></span>
+    </div>
+
+    <div id="hitmarker">
+      <span class="hm hm-1"></span>
+      <span class="hm hm-2"></span>
+      <span class="hm hm-3"></span>
+      <span class="hm hm-4"></span>
+    </div>
+    <div id="hm-shield-txt" class="hidden">KORUMALI</div>
+
+    <div id="hud-spectator" class="hidden">
+      <div class="spec-bar">
+        <span class="spec-badge">ELENDİN</span>
+        <span id="spec-target">İZLENİYOR: - • Sol/Sağ Tık: Değiştir</span>
+        <button id="btn-spec-wp" class="btn-mini" type="button">Silah Seç (B)</button>
+      </div>
+      <div id="spec-weapon-slot" class="hidden"></div>
+    </div>
+
+    <div id="hud-hp" class="hud-box bottom-left">
+      <div class="hp-top">
+        <span id="hud-team-tag" class="team-badge blue">MAVİ</span>
+        <span id="hud-stance" class="stance-tag">AYAKTA</span>
+        <span class="hp-num">HP <b id="val-hp">100</b></span>
+      </div>
+      <div class="bar-track"><div id="hp-fill"></div></div>
+    </div>
+
+    <div id="hud-ammo" class="hud-box bottom-right">
+      <div class="weapon-slots">
+        <span id="slot-primary" class="w-slot active">1 TÜFEK</span>
+        <span id="slot-secondary" class="w-slot">2 TABANCA</span>
+      </div>
+      <div class="ammo-main"><b id="val-ammo">30</b><span id="val-mag">/ 30</span></div>
+      <div id="val-reload" class="reload-text hidden">ŞARJÖR YENİLENİYOR...</div>
+    </div>
+  </div>
+
+  <!-- B tusu hizli silah secim katmani -->
+  <div id="quick-weapon-overlay" class="overlay hidden">
+    <div class="card wp-card">
+      <h3>SİLAH SEÇİMİ</h3>
+      <div id="quick-weapon-slot"></div>
+      <button id="btn-close-wp" class="btn btn-primary btn-full" type="button">Kapat (B)</button>
+    </div>
+  </div>
+
+  <!-- Herkes Tek olum / yeniden dogma ekrani -->
+  <div id="ffa-death-screen" class="death-overlay hidden">
+    <div class="death-top">
+      <h2>ELENDİN</h2>
+      <p id="ffa-death-info" class="death-sub">Bir rakip seni eledi.</p>
+    </div>
+    <div class="death-bottom-bar">
+      <div id="ffa-weapon-slot"></div>
+      <button id="btn-ffa-respawn" class="btn btn-primary btn-respawn" type="button" disabled>Tekrar Doğ (2)</button>
+    </div>
+  </div>
+
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="card pause-card">
+      <h2>OYUN DURAKLATILDI</h2>
+      <p id="pause-room-info" class="subtitle hidden">Oda Kodu: <b id="pause-code">-----</b></p>
+      <div class="btn-group">
+        <button id="btn-resume" class="btn btn-primary" type="button">Devam Et</button>
+        <button id="btn-copy-pause" class="btn btn-solo hidden" type="button">Oda Kodunu Kopyala</button>
+        <button id="btn-back-lobby-pause" class="btn btn-solo hidden" type="button">Lobiye Dön</button>
+        <button id="btn-leave" class="btn btn-danger" type="button">Ana Menüye Dön</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="scoreboard" class="hidden">
+    <div class="sb-card">
+      <div class="sb-head">
+        <span id="sb-title">SKOR TABLOSU</span>
+        <span id="sb-count">1/8</span>
+      </div>
+
+      <div id="sb-team-wrap" class="sb-teams">
+        <div class="sb-col">
+          <div class="sb-team-hdr blue">MAVİ TAKIM <b id="sb-blue-score">0</b></div>
+          <table>
+            <thead><tr><th>Oyuncu</th><th>K</th><th>D</th><th>Durum</th><th>Ping</th></tr></thead>
+            <tbody id="sb-blue-body"></tbody>
+          </table>
+        </div>
+        <div class="sb-col">
+          <div class="sb-team-hdr red">KIRMIZI TAKIM <b id="sb-red-score">0</b></div>
+          <table>
+            <thead><tr><th>Oyuncu</th><th>K</th><th>D</th><th>Durum</th><th>Ping</th></tr></thead>
+            <tbody id="sb-red-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="sb-ffa-wrap" class="sb-ffa hidden">
+        <table>
+          <thead><tr><th>#</th><th>Oyuncu</th><th>Öldürme (K)</th><th>Ölüm (D)</th><th>Ping</th></tr></thead>
+          <tbody id="sb-ffa-body"></tbody>
+        </table>
+      </div>
+
+      <div id="sb-match-actions" class="sb-actions hidden">
+        <button id="btn-rematch" class="btn btn-primary hidden" type="button">Tekrar Oyna</button>
+        <button id="btn-match-lobby" class="btn btn-solo hidden" type="button">Lobiye Dön</button>
+        <span id="sb-wait-host" class="hidden">Oda kurucusu bekleniyor...</span>
+        <button id="btn-match-menu" class="btn btn-danger" type="button">Ana Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="dokular.js"></script>
+  <script src="harita.js"></script>
+  <script src="ag.js"></script>
+  <script src="oyun.js"></script>
+</body>
+</html>
